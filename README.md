@@ -48,3 +48,7 @@ For follow/pause behavior, add the `ConsoleCore` product and keep a
 must perform scrolling itself when `shouldScrollToLatest` is true. Format
 parsers, buffering limits, server connections and command execution belong to the
 consumer; `ConsoleRows` does not implement them.
+
+---
+
+CI macOS runner 策略（日常 `macos-15-intel` + 每日 `macos-26` arm64 回归）见 [`docs/ci-runners.md`](docs/ci-runners.md)。
