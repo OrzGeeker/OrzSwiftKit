@@ -4,17 +4,27 @@ on:
   push:
     branches: [main]
   pull_request:
+  # 夜间主架构（Apple Silicon）完整回归：日常 PR/push 走独立 Intel 池 macos-15-intel。
+  schedule:
+    - cron: "43 21 * * *"
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "覆盖 macOS runner 标签（留空 = macos-15-intel；可填 macos-26）"
+        required: false
+        type: string
+        default: ""
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
   build-test:
-    # 只用标准 GitHub-hosted runner（`macos-15`/`macos-14`/`macos-latest`）。
-    # 切勿改成 `-large`/`-xlarge`（larger runner，即使 public 仓库也计费）。
-    runs-on: macos-15
+    # 只用标准 GitHub-hosted runner；切勿改成 `-large`/`-xlarge`（larger runner，即使 public 仓库也计费）。
+    # 日常 PR/push 用独立 Intel 池 macos-15-intel；schedule 回主架构 macos-26。
+    runs-on: ${{ github.event_name == 'schedule' && 'macos-26' || (inputs.runner || 'macos-15-intel') }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -26,9 +36,9 @@ jobs:
           path: |
             .build
             ~/Library/Caches/org.swift.swiftpm
-          key: spm-${{ runner.os }}-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          key: spm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.resolved', 'Package.swift') }}
           restore-keys: |
-            spm-${{ runner.os }}-
+            spm-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Toolchain
         run: swift --version
@@ -52,7 +62,8 @@ jobs:
   # 真实网络冒烟（仅手动触发）：验证 TransferKit 真实下载 + 哈希（含 2 路 Range）。
   network-smoke:
     if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
